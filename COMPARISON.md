@@ -4,8 +4,8 @@ Object storage comparisons are usually written by whoever wins them. This one
 names where XNS loses, because a comparison you cannot check is worth nothing
 and a comparison with no losing rows is not a comparison.
 
-**Every figure below was re-fetched from the provider's own source on
-2026-09-02.** Each row says where it came from, so you can re-run the check
+**Every competitor figure below was re-fetched from the provider's own source
+on 2026-09-02, and the XNS figure from `pricing.json` on YYYY-MM-DD.** Each row says where it came from, so you can re-run the check
 rather than trust the table. Prices change; a copy of this file you did not
 fetch yourself may be stale.
 
@@ -15,13 +15,13 @@ fetch yourself may be stale.
 
 Providers do not agree on what a terabyte is, and the difference is 7%.
 
-- **XNS** bills in decimal: 1 TB = 1000 GB. Stated at
-  [`xns.tech/pricing.json`](https://xns.tech/pricing.json) (`decimal_convention`).
-- **AWS** bills in binary. Its Price List API sets the "first 50 TB" S3 Standard
-  tier boundary at `endRange: 51200`, which is 50 × 1024 — so AWS's "GB" is a
-  GiB, and its "TB" is a TiB.
-- **Wasabi** divides by 1024 in its own published derivation
-  ($7.99 ÷ 1024 = $0.0078/GB), so its TB is a TiB too.
+- **XNS**, **AWS** and **Wasabi** count 1 TB = 1,024 GB.
+  - XNS states it at [`xns.tech/pricing.json`](https://xns.tech/pricing.json)
+    (`tb_basis`).
+  - AWS's Price List API sets the "first 50 TB" S3 Standard tier boundary at
+    `endRange: 51200`, which is 50 × 1024, so an AWS terabyte is 1,024 GB.
+  - Wasabi divides by 1024 in its own published derivation
+    ($7.99 ÷ 1024 = $0.0078/GB), so a Wasabi terabyte is 1,024 GB too.
 - **Storj** states GB and GB-months and bills decimal.
 - **Cloudflare R2** and **Backblaze B2** quote per-GB and per-TB decimal.
 
@@ -35,7 +35,7 @@ to one convention produces numbers no provider will ever bill you.
 
 | Provider | Storage per TB-month | Egress | Minimum retention | Other floors |
 |---|---|---|---|---|
-| **XNS** | **$6.00** (decimal TB) | **$0, uncapped** | 30 days, no early-delete fee | None |
+| **XNS** | **$6.00** (1,024-GB TB) | **$0, uncapped** | 30 days, no early-delete fee | None |
 | Backblaze B2 | $6.95 | Free up to 3× stored, then $0.01/GB | **None** | None; first 10 GB free |
 | Storj (Standard) | $7.00 | $7.00/TB, no free allowance | 30 days | — |
 | Wasabi (Pay-as-you-go) | $7.99 (binary TB) | "Free", capped 1:1 against stored volume | **90 days** | 1 TB monthly minimum; 4 KB minimum billable object |
@@ -43,8 +43,8 @@ to one convention produces numbers no provider will ever bill you.
 | AWS S3 Standard | $23.55 (binary TB, us-east-1, first 50 TB) | $0.09/GB after 100 GB/month free | None on Standard | — |
 | Self-hosted MinIO | $0 software | $0 to the software | None | Your hardware, power, replication and staff |
 
-Sources, all accessed 2026-09-02:
-[XNS](https://xns.tech/pricing.json) ·
+Sources, accessed 2026-09-02 except XNS:
+[XNS](https://xns.tech/pricing.json) (read YYYY-MM-DD) ·
 [B2](https://www.backblaze.com/cloud-storage/pricing) ·
 [Storj](https://storj.dev/dcs/pricing/simplified) ·
 [Wasabi](https://wasabi.com/pricing/faq) ·
@@ -91,9 +91,9 @@ the actual argument.
 
 Five of the seven use the phrase. They do not mean the same thing.
 
-- **XNS** — $0, no ratio, no cap, no review clause. The terms current between
-  `effective_date` and `valid_through` in
-  [`pricing.json`](https://xns.tech/pricing.json).
+- **XNS** — $0, no ratio, no cap, no review clause. The terms in
+  [`pricing.json`](https://xns.tech/pricing.json) from its `effective_date`; they
+  hold until a new version replaces them.
 - **Cloudflare R2** — free and uncapped, genuinely. Cloudflare monetizes the
   operations instead: $4.50 per million Class A and $0.36 per million Class B.
 - **Backblaze B2** — free up to 3× your average monthly stored volume, then
