@@ -5,7 +5,7 @@ names where XNS loses, because a comparison you cannot check is worth nothing
 and a comparison with no losing rows is not a comparison.
 
 **Every competitor figure below was re-fetched from the provider's own source
-on 2026-09-02, and the XNS figure from `pricing.json` on YYYY-MM-DD.** Each row says where it came from, so you can re-run the check
+on 2026-09-02, and the XNS figure from `pricing.json` on 2026-12-06.** Each row says where it came from, so you can re-run the check
 rather than trust the table. Prices change; a copy of this file you did not
 fetch yourself may be stale.
 
@@ -48,7 +48,7 @@ to one convention produces numbers no provider will ever bill you.
 | Self-hosted MinIO | $0 software | $0 to the software | None | Your hardware, power, replication and staff |
 
 Sources, accessed 2026-09-02 except XNS:
-[XNS](https://xns.tech/pricing.json) (read YYYY-MM-DD) ·
+[XNS](https://xns.tech/pricing.json) (read 2026-12-06) ·
 [B2](https://www.backblaze.com/cloud-storage/pricing) ·
 [Storj](https://storj.dev/dcs/pricing/simplified) ·
 [Wasabi](https://wasabi.com/pricing/faq) ·
