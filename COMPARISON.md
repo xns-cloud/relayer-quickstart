@@ -13,7 +13,8 @@ fetch yourself may be stale.
 
 ## The unit trap — read this before comparing any two cells
 
-Providers do not agree on what a terabyte is, and the difference is 7%.
+Providers do not agree on what a terabyte is: some count 1,024 GB, others 1,000 GB,
+a difference of 2.4%.
 
 - **XNS**, **AWS** and **Wasabi** count 1 TB = 1,024 GB.
   - XNS states it at [`xns.tech/pricing.json`](https://xns.tech/pricing.json)
@@ -24,6 +25,9 @@ Providers do not agree on what a terabyte is, and the difference is 7%.
     ($7.99 ÷ 1024 = $0.0078/GB), so a Wasabi terabyte is 1,024 GB too.
 - **Storj** states GB and GB-months and bills decimal.
 - **Cloudflare R2** and **Backblaze B2** quote per-GB and per-TB decimal.
+
+An XNS terabyte is therefore the larger one: it holds 2.4% more than a Storj,
+Cloudflare R2 or Backblaze B2 terabyte.
 
 Where a table below shows a per-TB figure, it uses **that provider's own
 convention**, because that is what your invoice will use. Converting everyone
