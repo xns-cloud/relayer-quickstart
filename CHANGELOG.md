@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.2] — 2026-12-06
+
+- `COMPARISON.md` states XNS at $6.00 per TB of 1,024 GB, the terabyte the bill
+  charges, groups XNS with AWS and Wasabi, and names only keys the published price
+  file has (`tb_basis`, `effective_date`). The terabyte difference is 2.4%, not 7%.
+
 ## [0.1.1] — 2026-11-06
 
 - The compose file pulls the production release channel
