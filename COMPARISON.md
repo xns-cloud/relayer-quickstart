@@ -5,7 +5,7 @@ names where XNS loses, because a comparison you cannot check is worth nothing
 and a comparison with no losing rows is not a comparison.
 
 **Every competitor figure below was re-fetched from the provider's own source
-on 2026-09-02, and the XNS figure from `pricing.json` on 2026-12-06.** Each row says where it came from, so you can re-run the check
+on 2026-09-02, and the XNS figures from `pricing.json` version 2026.12.3 on 2026-12-11.** Each row says where it came from, so you can re-run the check
 rather than trust the table. Prices change; a copy of this file you did not
 fetch yourself may be stale.
 
@@ -39,7 +39,8 @@ to one convention produces numbers no provider will ever bill you.
 
 | Provider | Storage per TB-month | Egress | Minimum retention | Other floors |
 |---|---|---|---|---|
-| **XNS** | **$6.00** (1,024-GB TB) | **$0, uncapped** | 30 days, no early-delete fee | None |
+| **XNS** | **$6.00** (1,024-GB TB), $6 plan | Free up to 1× stored each month | 30 days, no early-delete fee | None |
+| **XNS** | **$12.00** (1,024-GB TB), $12 plan | **Free, unlimited for ordinary use** | 30 days, no early-delete fee | None |
 | Backblaze B2 | $6.95 | Free up to 3× stored, then $0.01/GB | **None** | None; first 10 GB free |
 | Storj (Standard) | $7.00 | $7.00/TB, no free allowance | 30 days | — |
 | Wasabi (Pay-as-you-go) | $7.99 (binary TB) | "Free", capped 1:1 against stored volume | **90 days** | 1 TB monthly minimum; 4 KB minimum billable object |
@@ -48,7 +49,7 @@ to one convention produces numbers no provider will ever bill you.
 | Self-hosted MinIO | $0 software | $0 to the software | None | Your hardware, power, replication and staff |
 
 Sources, accessed 2026-09-02 except XNS:
-[XNS](https://xns.tech/pricing.json) (read 2026-12-06) ·
+[XNS](https://xns.tech/pricing.json) (read 2026-12-11) ·
 [B2](https://www.backblaze.com/cloud-storage/pricing) ·
 [Storj](https://storj.dev/dcs/pricing/simplified) ·
 [Wasabi](https://wasabi.com/pricing/faq) ·
@@ -70,7 +71,7 @@ Sources, accessed 2026-09-02 except XNS:
 
 | Provider | Storage | Egress | Month |
 |---|---|---|---|
-| **XNS** | $60.00 | $0.00 | **$60.00** |
+| **XNS**, $6 plan | $60.00 | $0.00 (1× is inside the allowance) | **$60.00** |
 | Backblaze B2 | $69.50 | $0.00 (1× is inside the 3× allowance) | $69.50 |
 | Wasabi | $79.90 | $0.00 (1× is inside the 1:1 cap) | $79.90 |
 | Storj | $70.00 | $70.00 | $140.00 |
@@ -85,8 +86,9 @@ your byte count — at a million reads that is $0.36, at 300 million it is $108.
 **Change the read pattern and the ranking changes.** Read your 10 TB back *ten*
 times in a month and B2's 3× allowance is exhausted (70 TB billable at $0.01/GB
 ≈ $700), Wasabi's 1:1 guideline is exceeded by tenfold, Storj bills $700 of
-egress, and AWS bills about $7,980 of egress on top of its storage. XNS and R2
-bill the same as the table above. That divergence — not the storage rate — is
+egress, and AWS bills about $7,980 of egress on top of its storage. The XNS $6
+plan's 1× allowance is exceeded too; that workload belongs on the $12 plan, at
+$120.00 with no egress charge. R2 bills the same as the table above. That divergence — not the storage rate — is
 the actual argument.
 
 ---
@@ -95,8 +97,11 @@ the actual argument.
 
 Five of the seven use the phrase. They do not mean the same thing.
 
-- **XNS** — $0, no ratio, no cap, no review clause. The terms in
-  [`pricing.json`](https://xns.tech/pricing.json) from its `effective_date`; they
+- **XNS** — two plans, chosen at sign-up. The $6 plan: free up to 1× the data
+  you store each month; read more than that and the $12 plan is the one to pick.
+  The $12 plan: unlimited and free for ordinary use; if one account's traffic
+  ever puts service to other customers at risk, XNS contacts the customer and
+  may limit it. The terms in [`pricing.json`](https://xns.tech/pricing.json) from its `effective_date`; they
   hold until a new version replaces them.
 - **Cloudflare R2** — free and uncapped, genuinely. Cloudflare monetizes the
   operations instead: $4.50 per million Class A and $0.36 per million Class B.
@@ -117,7 +122,10 @@ Five of the seven use the phrase. They do not mean the same thing.
   live for hours or days, B2 bills you for what you stored and XNS bills you for
   30 days of it. For short-lived data B2 is cheaper than XNS regardless of the
   headline rate, and it is not close.
-- **Cloudflare R2's free egress is the same promise as ours, from a much larger
+- **Backblaze B2 gives more free downloads than our $6 plan.** B2 allows 3×
+  stored before it charges; the XNS $6 plan allows 1×. For reads between 1× and
+  3×, B2 at $6.95 beats XNS's $12 plan.
+- **Cloudflare R2's free egress is the same promise as our $12 plan's, from a much larger
   network.** If your workload is read-heavy with few operations, R2 competes
   directly on the thing we lead with, backed by Cloudflare's edge. Where R2 gets
   expensive is per-operation cost on many small objects, not bytes out.
@@ -142,11 +150,12 @@ Five of the seven use the phrase. They do not mean the same thing.
 
 ## Where XNS wins
 
-- **$0 egress with no ratio, no cap and no review clause**, which among the
-  cheap-storage providers is R2's position and nobody else's — and R2 charges
+- **Unlimited free egress on the $12 plan, with no ratio**, which among the
+  cheaper providers is R2's position and nobody else's — and R2 charges
   per operation where we do not.
-- **A rate card that fits in one line.** $6.00 per TB per month, $0 egress
-  uncapped, 30-day minimum retention, no early-delete fee. No minimum object
+- **A rate card that fits in two lines.** The $6 plan: $6.00 per TB per month,
+  downloads free up to 1× stored. The $12 plan: $12.00 per TB per month,
+  unlimited downloads. Both: 30-day minimum retention, no early-delete fee. No minimum object
   size, no monthly account minimum, no retrieval fee, no per-operation charge,
   no storage class to pick wrong.
 - **No minimum billable object size.** Wasabi bills a 4 KB floor per object and

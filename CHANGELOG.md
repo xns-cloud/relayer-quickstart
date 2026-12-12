@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.1.3] — 2026-12-11
+
+- `COMPARISON.md` shows both XNS plans: $6.00 per TB with downloads free up to 1×
+  stored each month, and $12.00 per TB with unlimited downloads. It no longer
+  says XNS egress is free and uncapped on every plan.
+
 ## [0.1.2] — 2026-12-06
 
 - `COMPARISON.md` states XNS at $6.00 per TB of 1,024 GB, the terabyte the bill
@@ -31,4 +37,4 @@ Initial release of the XNS Relayer quickstart.
 - Apache-2.0 license (canonical text).
 - CONTRIBUTING and PR template directing contributors to GitLab.
 - `scripts/verify-public-hygiene.sh` — pre-mirror gate asserting no live `.env`,
-  no internal references, the public image channel, and a byte-exact licence.
+  no internal references, the public image channel, and a byte-exact license.
