@@ -1,0 +1,103 @@
+# XNS Relayer on a DigitalOcean Droplet (Ubuntu 24.04), set up by ../../cloud-init.yaml.
+#
+#   export DIGITALOCEAN_TOKEN=...   # a read/write API token
+#   terraform init
+#   terraform apply -var 'ssh_public_key=ssh-ed25519 AAAA...' -var 'admin_cidr=203.0.113.4/32'
+#
+# Log in as root once the Droplet is up.
+
+terraform {
+  required_version = ">= 1.5"
+  required_providers {
+    digitalocean = {
+      source  = "digitalocean/digitalocean"
+      version = "~> 2.43"
+    }
+  }
+}
+
+variable "ssh_public_key" {
+  description = "Public key that can log in to the Droplet."
+  type        = string
+}
+
+variable "admin_cidr" {
+  description = "Address range allowed to reach SSH and the dashboard (8888), for example 203.0.113.4/32."
+  type        = string
+}
+
+variable "s3_cidrs" {
+  description = "Address ranges allowed to reach the HTTPS S3 endpoint (9443)."
+  type        = list(string)
+  default     = ["0.0.0.0/0", "::/0"]
+}
+
+variable "size" {
+  description = "4 GB RAM is the minimum, 8 GB is recommended."
+  type        = string
+  default     = "s-4vcpu-8gb"
+}
+
+variable "region" {
+  type    = string
+  default = "nyc3"
+}
+
+resource "digitalocean_ssh_key" "relayer" {
+  name       = "xns-relayer"
+  public_key = var.ssh_public_key
+}
+
+resource "digitalocean_droplet" "relayer" {
+  name      = "xns-relayer"
+  image     = "ubuntu-24-04-x64"
+  size      = var.size
+  region    = var.region
+  ssh_keys  = [digitalocean_ssh_key.relayer.fingerprint]
+  user_data = file("${path.module}/../../cloud-init.yaml")
+}
+
+resource "digitalocean_firewall" "relayer" {
+  name        = "xns-relayer"
+  droplet_ids = [digitalocean_droplet.relayer.id]
+
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "22"
+    source_addresses = [var.admin_cidr]
+  }
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "8888"
+    source_addresses = [var.admin_cidr]
+  }
+  inbound_rule {
+    protocol         = "tcp"
+    port_range       = "9443"
+    source_addresses = var.s3_cidrs
+  }
+
+  # Outbound must stay open: the install pulls Docker and the Relayer images.
+  outbound_rule {
+    protocol              = "tcp"
+    port_range            = "1-65535"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  outbound_rule {
+    protocol              = "udp"
+    port_range            = "1-65535"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+  outbound_rule {
+    protocol              = "icmp"
+    destination_addresses = ["0.0.0.0/0", "::/0"]
+  }
+}
+
+output "public_ip" {
+  value = digitalocean_droplet.relayer.ipv4_address
+}
+
+output "dashboard_url" {
+  value = "http://${digitalocean_droplet.relayer.ipv4_address}:8888"
+}

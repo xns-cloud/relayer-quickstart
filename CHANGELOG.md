@@ -1,5 +1,12 @@
 # Changelog
 
+## [Unreleased]
+
+- `cloud/` adds a cloud-init file for Ubuntu 24.04 and Terraform examples for
+  Hetzner Cloud, DigitalOcean, AWS EC2 and Google Cloud, so a Relayer can run on
+  a cloud server without local Docker. The README has a "Run on a cloud server"
+  section with sizing, ports and the claim and HTTPS steps.
+
 ## [0.1.3] — 2026-12-11
 
 - `COMPARISON.md` shows both XNS plans: $6.00 per TB with downloads free up to 1×

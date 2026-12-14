@@ -139,6 +139,77 @@ If you skip it, nothing crashes. The disk-management pages simply have no
 physical disks to offer, and the sync and share features stay unavailable —
 everything else in the walkthrough above works normally.
 
+## Run on a cloud server
+
+No local Docker? Start a Relayer on a cloud VM you own. The server, its disk and
+its keys stay in your cloud account; nothing is created anywhere else.
+
+[`cloud/cloud-init.yaml`](cloud/cloud-init.yaml) sets up a fresh Ubuntu 24.04
+server. It creates a `relayer` account with sudo and runs the published install
+script (`https://releases.xns.tech/relayer/install.sh`) as that account, because
+the script refuses to run as root. The script installs Docker Engine, fetches the
+release compose file into `/opt/xns-relayer` and starts the Relayer with its
+bundled monitoring containers. Read the script before you run it.
+
+| Provider | Example | Login user |
+|----------|---------|------------|
+| Hetzner Cloud | [`cloud/terraform/hetzner`](cloud/terraform/hetzner) | `root` |
+| DigitalOcean | [`cloud/terraform/digitalocean`](cloud/terraform/digitalocean) | `root` |
+| AWS EC2 | [`cloud/terraform/aws`](cloud/terraform/aws) | `ubuntu` |
+| Google Cloud | [`cloud/terraform/gcp`](cloud/terraform/gcp) | `ubuntu` |
+
+Each example creates one server, a firewall and your SSH key. Set the provider's
+credentials the way its Terraform provider documents, then:
+
+```bash
+cd cloud/terraform/hetzner        # or digitalocean, aws, gcp
+terraform init
+terraform apply \
+  -var 'ssh_public_key=ssh-ed25519 AAAA...' \
+  -var 'admin_cidr=203.0.113.4/32'   # your own address range
+```
+
+The GCP example also needs `-var 'project=<project-id>'`. On any other provider,
+paste `cloud/cloud-init.yaml` into the server's "user data" field instead.
+
+**Sizing.** 4 GB of memory is the minimum and 8 GB is recommended (a 4 vCPU,
+8 GB type on Hetzner and DigitalOcean; `t3.large` or `e2-standard-2` on AWS and
+Google). The examples use a 50 GB disk on AWS and Google; Relayer data lives on
+the server's disk, so size it for what you store, and note that deleting the
+server deletes the data. Instance type names change; check the provider's list.
+
+**Ports.** The examples open only what is needed:
+
+| Port | Open to | Why |
+|------|---------|-----|
+| 22 | `admin_cidr` | SSH |
+| 8888 | `admin_cidr` | Dashboard and claim. Before the claim, anyone who can reach it sees the claim dialog, so never open it to the world. |
+| 9443 | `s3_cidrs` (default: anyone) | S3 over HTTPS, once a certificate is installed |
+
+Port 9000 (plain HTTP S3) stays closed to the internet. Port 80 is not needed.
+
+**Wait for the install.** It takes a few minutes. Log in and follow it with
+`sudo tail -f /var/log/cloud-init-output.log`; `cloud-init status --wait` returns
+when it is done.
+
+**Claim the Relayer.** Open `http://<public_ip>:8888` from the `admin_cidr`
+range (or run `ssh -L 8888:localhost:8888 <user>@<public_ip>` and open
+<http://localhost:8888>). Then follow [step 4](#4-claim-your-relayer) above.
+
+**HTTPS on 9443.** The Relayer serves 9443 only after a certificate is
+installed, so the template cannot turn it on by itself. After the claim:
+
+1. Point a DNS name you control at the server's public IP. The domain must be
+   managed by Cloudflare, with the record set to "DNS only".
+2. In the dashboard, open **Certificates**, choose Let's Encrypt, and enter the
+   domain and a Cloudflare API token with DNS edit permission. The Relayer
+   proves the domain through DNS, so port 80 stays closed.
+3. Connect S3 clients to `https://<your-domain>:9443`. The Relayer renews the
+   certificate on its own.
+
+The token is entered in the dashboard and is never part of the template.
+Not on Cloudflare? The Certificates page also takes an uploaded certificate.
+
 ## Updating
 
 ```bash

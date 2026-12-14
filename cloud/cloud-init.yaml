@@ -1,0 +1,34 @@
+#cloud-config
+# Installs a standalone XNS Relayer on a fresh Ubuntu 24.04 server.
+#
+# The published install script refuses to run as root, so this creates a
+# "relayer" account with passwordless sudo and runs the script as that account.
+# The script installs Docker Engine, fetches the release compose file into
+# /opt/xns-relayer and starts the Relayer. The dashboard then answers on
+# port 8888 and the S3 API on port 9000.
+#
+# Port 9443 (HTTPS) is NOT served after this file runs. The Relayer binds it
+# only once a certificate is installed, and its built-in Let's Encrypt support
+# is started from the dashboard after you claim the Relayer (Certificates page,
+# DNS-01 through Cloudflare). See "Run on a cloud server" in the README.
+#
+# Progress and errors: /var/log/cloud-init-output.log on the server.
+
+users:
+  - default
+  - name: relayer
+    gecos: XNS Relayer installer
+    shell: /bin/bash
+    lock_passwd: true
+    sudo: ALL=(ALL) NOPASSWD:ALL
+
+write_files:
+  # A first-boot unattended-upgrades run can hold the apt lock while the
+  # installer starts; wait for it instead of failing.
+  - path: /etc/apt/apt.conf.d/99-lock-timeout
+    permissions: "0644"
+    content: |
+      DPkg::Lock::Timeout "600";
+
+runcmd:
+  - [runuser, -l, relayer, -c, "curl -fsSL https://releases.xns.tech/relayer/install.sh | sh"]
