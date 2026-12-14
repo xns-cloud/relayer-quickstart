@@ -139,6 +139,123 @@ If you skip it, nothing crashes. The disk-management pages simply have no
 physical disks to offer, and the sync and share features stay unavailable —
 everything else in the walkthrough above works normally.
 
+## Run on a cloud server
+
+No local Docker? Start a Relayer on a cloud VM you own. The server, its disk and
+its keys stay in your cloud account; nothing is created anywhere else.
+
+[`cloud/cloud-init.yaml`](cloud/cloud-init.yaml) sets up a fresh Ubuntu 24.04
+server. It creates a `relayer` account with sudo and runs the published install
+script (`https://releases.xns.tech/relayer/install.sh`) as that account, because
+the script refuses to run as root. The script installs Docker Engine, fetches the
+release compose file into `/opt/xns-relayer` and starts the Relayer with its
+bundled monitoring containers. Read the script before you run it.
+
+| Provider | Example | Login user |
+|----------|---------|------------|
+| Hetzner Cloud | [`cloud/terraform/hetzner`](cloud/terraform/hetzner) | `root` |
+| DigitalOcean | [`cloud/terraform/digitalocean`](cloud/terraform/digitalocean) | `root` |
+| AWS EC2 | [`cloud/terraform/aws`](cloud/terraform/aws) | `ubuntu` |
+| Google Cloud | [`cloud/terraform/gcp`](cloud/terraform/gcp) | `ubuntu` |
+
+Each example creates one server, a firewall and your SSH key. Set the provider's
+credentials the way its Terraform provider documents, then:
+
+```bash
+cd cloud/terraform/hetzner        # or digitalocean, aws, gcp
+terraform init
+terraform apply \
+  -var 'ssh_public_key=ssh-ed25519 AAAA...' \
+  -var 'admin_cidr=203.0.113.4/32'   # your own address range
+```
+
+The GCP example also needs `-var 'project=<project-id>'`. On any other provider,
+paste `cloud/cloud-init.yaml` into the server's "user data" field instead.
+
+**Sizing.** 4 GB of memory is the minimum and 8 GB is recommended (a 4 vCPU,
+8 GB type on Hetzner and DigitalOcean; `t3.large` or `e2-standard-2` on AWS and
+Google). The examples use a 50 GB disk on AWS and Google; Relayer data lives on
+the server's disk, so size it for what you store, and note that deleting the
+server deletes the data. Instance type names change; check the provider's list.
+
+**Ports.** The examples open only what is needed. Every example firewall is
+limited to the rules below, and the Google Cloud example creates its own network so
+that no project-wide rule opens SSH to everyone.
+
+| Port | Open to | Why |
+|------|---------|-----|
+| 22 | `admin_cidr` | SSH |
+| 8888 | `admin_cidr` | Dashboard and claim. Before the claim, anyone who can reach it sees the claim dialog, so never open it to the world. |
+| 80 | anyone, only with `domain` | Let's Encrypt challenge for Caddy |
+| 443 | `s3_cidrs` (default: anyone), only with `domain` | S3 over HTTPS through Caddy |
+| 9443 | `s3_cidrs` (default: anyone), only without `domain` | S3 over HTTPS from the Relayer itself, once a certificate is installed there |
+
+Port 9000 (plain HTTP S3) stays closed to the internet. With a `domain`, 9443 is
+not opened: HTTPS S3 is served on 443 by Caddy, and 8888 stays limited to
+`admin_cidr`.
+
+**HTTPS with a domain (optional).** S3 clients and connectors that refuse plain
+HTTP to a public host need HTTPS. Give the example a `domain`
+(`-var 'domain=s3.example.com'`, lower case) and it ends with an HTTPS S3
+endpoint on port 443:
+
+1. Create a DNS A record for that name pointing at the server's public IP
+   (`public_ip` in the output). It can be created after `terraform apply`;
+   Caddy keeps retrying until the name resolves.
+2. At boot, cloud-init starts a Caddy container. It gets a Let's Encrypt
+   certificate for the name by the HTTP-01 challenge (port 80), renews it, and
+   proxies `https://<domain>` to the Relayer's S3 port on the server itself.
+   Caddy passes the client's `Host` header through as received, which S3 request
+   signing needs; clients should leave the default port out of the endpoint.
+3. Point S3 clients at `https://<domain>`, with path-style addressing. Bucket
+   subdomains (`bucket.<domain>`) are not served: they would need a wildcard
+   certificate, which the HTTP-01 challenge cannot issue.
+
+Only S3 is proxied. The dashboard and the Relayer's admin interfaces are not
+reachable through Caddy; they stay on 8888 for `admin_cidr`. Like the rest of
+S3, requests are refused until the Relayer is claimed.
+
+Set `domain` when you create the server. It is read once, at first boot, so a
+later change to the variable does not touch the running server (it would
+otherwise be replaced, and its data deleted). To add or change it on a running
+server, put the name in `/etc/xns-relayer/domain`, run
+`sudo /usr/local/sbin/xns-relayer-https`, and open ports 80 and 443 yourself.
+
+With no `domain`, nothing changes: no Caddy, no ports 80 or 443, and no HTTPS
+endpoint until you install a certificate on 9443 (below). Connectors that need
+HTTPS cannot use that Relayer before then.
+
+If you paste `cloud/cloud-init.yaml` into another provider yourself, replace the
+one `__RELAYER_DOMAIN__` placeholder with the domain, and open only ports 80 and
+443 (plus SSH from your own address). Keep 8888 closed to everyone but you, and
+keep 9000 closed: the Relayer publishes 8888, 9000 and 9443 on every interface,
+and a provider without a firewall leaves the claim dialog and plain-HTTP S3
+open to the internet.
+
+**Wait for the install.** It takes a few minutes. Log in and follow it with
+`sudo tail -f /var/log/cloud-init-output.log`; `cloud-init status --wait` returns
+when it is done.
+
+**Claim the Relayer.** Open `http://<public_ip>:8888` from the `admin_cidr`
+range (or run `ssh -L 8888:localhost:8888 <user>@<public_ip>` and open
+<http://localhost:8888>). Then follow [step 4](#4-claim-your-relayer) above.
+
+**Optional: the Relayer's own HTTPS on 9443.** It is independent of Caddy. The
+Relayer serves 9443 only after a certificate is installed, so the template cannot
+turn it on by itself. The examples open 9443 only when no `domain` is set. After
+the claim:
+
+1. Point a DNS name you control at the server's public IP. The domain must be
+   managed by Cloudflare, with the record set to "DNS only".
+2. In the dashboard, open **Certificates**, choose Let's Encrypt, and enter the
+   domain and a Cloudflare API token with DNS edit permission. The Relayer
+   proves the domain through DNS, so port 80 stays closed.
+3. Connect S3 clients to `https://<your-domain>:9443`. The Relayer renews the
+   certificate on its own.
+
+The token is entered in the dashboard and is never part of the template.
+Not on Cloudflare? The Certificates page also takes an uploaded certificate.
+
 ## Updating
 
 ```bash

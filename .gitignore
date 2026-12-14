@@ -5,3 +5,9 @@
 
 # Local data if you switch to a bind-mount volume.
 /data/
+
+# Terraform state and provider cache for the cloud examples.
+cloud/terraform/**/.terraform/
+cloud/terraform/**/*.tfstate*
+cloud/terraform/**/*.tfvars
+cloud/terraform/**/.terraform.lock.hcl
