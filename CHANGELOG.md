@@ -6,6 +6,9 @@
   Hetzner Cloud, DigitalOcean, AWS EC2 and Google Cloud, so a Relayer can run on
   a cloud server without local Docker. The README has a "Run on a cloud server"
   section with sizing, ports and the claim and HTTPS steps.
+- With a `domain` variable, the cloud templates also start a Caddy container that
+  gets a Let's Encrypt certificate (HTTP-01) and serves S3 over HTTPS on port
+  443, and open ports 80 and 443. Without a domain nothing changes.
 
 ## [0.1.3] — 2026-12-11
 

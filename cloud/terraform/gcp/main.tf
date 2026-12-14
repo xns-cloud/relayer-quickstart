@@ -38,6 +38,16 @@ variable "s3_cidrs" {
   default     = ["0.0.0.0/0"]
 }
 
+variable "domain" {
+  description = "Optional. A name whose DNS A record points at the VM's address. Gives S3 over HTTPS on 443 through Caddy and Let's Encrypt, and opens ports 80 and 443."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    error_message = "domain must be a lower-case host name such as s3.example.com, or empty."
+  }
+}
+
 variable "machine_type" {
   description = "4 GB RAM is the minimum, 8 GB is recommended."
   type        = string
@@ -88,7 +98,22 @@ resource "google_compute_firewall" "s3" {
 
   allow {
     protocol = "tcp"
-    ports    = ["9443"]
+    ports    = var.domain != "" ? ["9443", "443"] : ["9443"]
+  }
+}
+
+# With a domain: 80 for the Let's Encrypt challenge (its validators come from
+# many addresses, so it cannot be narrowed).
+resource "google_compute_firewall" "acme" {
+  count         = var.domain != "" ? 1 : 0
+  name          = "xns-relayer-acme"
+  network       = "default"
+  source_ranges = ["0.0.0.0/0"]
+  target_tags   = ["xns-relayer"]
+
+  allow {
+    protocol = "tcp"
+    ports    = ["80"]
   }
 }
 
@@ -114,13 +139,17 @@ resource "google_compute_instance" "relayer" {
   }
 
   metadata = {
-    user-data = file("${path.module}/../../cloud-init.yaml")
+    user-data = replace(file("${path.module}/../../cloud-init.yaml"), "__RELAYER_DOMAIN__", var.domain)
     ssh-keys  = "ubuntu:${var.ssh_public_key}"
   }
 }
 
 output "public_ip" {
   value = google_compute_address.relayer.address
+}
+
+output "s3_endpoint" {
+  value = var.domain != "" ? "https://${var.domain}" : "none: set domain for an HTTPS endpoint on 443, or use https://<your-domain>:9443 after installing a certificate"
 }
 
 output "dashboard_url" {

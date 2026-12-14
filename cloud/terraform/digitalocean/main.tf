@@ -32,6 +32,16 @@ variable "s3_cidrs" {
   default     = ["0.0.0.0/0", "::/0"]
 }
 
+variable "domain" {
+  description = "Optional. A name whose DNS A record points at the Droplet. Gives S3 over HTTPS on 443 through Caddy and Let's Encrypt, and opens ports 80 and 443."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    error_message = "domain must be a lower-case host name such as s3.example.com, or empty."
+  }
+}
+
 variable "size" {
   description = "4 GB RAM is the minimum, 8 GB is recommended."
   type        = string
@@ -54,7 +64,7 @@ resource "digitalocean_droplet" "relayer" {
   size      = var.size
   region    = var.region
   ssh_keys  = [digitalocean_ssh_key.relayer.fingerprint]
-  user_data = file("${path.module}/../../cloud-init.yaml")
+  user_data = replace(file("${path.module}/../../cloud-init.yaml"), "__RELAYER_DOMAIN__", var.domain)
 }
 
 resource "digitalocean_firewall" "relayer" {
@@ -77,6 +87,17 @@ resource "digitalocean_firewall" "relayer" {
     source_addresses = var.s3_cidrs
   }
 
+  # With a domain: 80 for the Let's Encrypt challenge (its validators come from
+  # many addresses, so it cannot be narrowed), 443 for S3 over HTTPS.
+  dynamic "inbound_rule" {
+    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0", "::/0"], "443" = var.s3_cidrs } : {}
+    content {
+      protocol         = "tcp"
+      port_range       = inbound_rule.key
+      source_addresses = inbound_rule.value
+    }
+  }
+
   # Outbound must stay open: the install pulls Docker and the Relayer images.
   outbound_rule {
     protocol              = "tcp"
@@ -96,6 +117,10 @@ resource "digitalocean_firewall" "relayer" {
 
 output "public_ip" {
   value = digitalocean_droplet.relayer.ipv4_address
+}
+
+output "s3_endpoint" {
+  value = var.domain != "" ? "https://${var.domain}" : "none: set domain for an HTTPS endpoint on 443, or use https://<your-domain>:9443 after installing a certificate"
 }
 
 output "dashboard_url" {

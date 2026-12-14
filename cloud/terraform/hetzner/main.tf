@@ -32,6 +32,16 @@ variable "s3_cidrs" {
   default     = ["0.0.0.0/0", "::/0"]
 }
 
+variable "domain" {
+  description = "Optional. A name whose DNS A record points at the server. Gives S3 over HTTPS on 443 through Caddy and Let's Encrypt, and opens ports 80 and 443."
+  type        = string
+  default     = ""
+  validation {
+    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    error_message = "domain must be a lower-case host name such as s3.example.com, or empty."
+  }
+}
+
 variable "server_type" {
   description = "4 GB RAM is the minimum, 8 GB is recommended. Check the current type names in the Hetzner console."
   type        = string
@@ -69,6 +79,18 @@ resource "hcloud_firewall" "relayer" {
     port       = "9443"
     source_ips = var.s3_cidrs
   }
+
+  # With a domain: 80 for the Let's Encrypt challenge (its validators come from
+  # many addresses, so it cannot be narrowed), 443 for S3 over HTTPS.
+  dynamic "rule" {
+    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0", "::/0"], "443" = var.s3_cidrs } : {}
+    content {
+      direction  = "in"
+      protocol   = "tcp"
+      port       = rule.key
+      source_ips = rule.value
+    }
+  }
 }
 
 resource "hcloud_server" "relayer" {
@@ -78,11 +100,15 @@ resource "hcloud_server" "relayer" {
   location     = var.location
   ssh_keys     = [hcloud_ssh_key.relayer.id]
   firewall_ids = [hcloud_firewall.relayer.id]
-  user_data    = file("${path.module}/../../cloud-init.yaml")
+  user_data    = replace(file("${path.module}/../../cloud-init.yaml"), "__RELAYER_DOMAIN__", var.domain)
 }
 
 output "public_ip" {
   value = hcloud_server.relayer.ipv4_address
+}
+
+output "s3_endpoint" {
+  value = var.domain != "" ? "https://${var.domain}" : "none: set domain for an HTTPS endpoint on 443, or use https://<your-domain>:9443 after installing a certificate"
 }
 
 output "dashboard_url" {

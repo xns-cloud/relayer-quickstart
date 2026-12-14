@@ -12,6 +12,12 @@
 # is started from the dashboard after you claim the Relayer (Certificates page,
 # DNS-01 through Cloudflare). See "Run on a cloud server" in the README.
 #
+# Optional HTTPS on 443: put your domain in /etc/xns-relayer/domain below (the
+# Terraform examples do this from their `domain` variable). With a domain, a
+# Caddy container gets a Let's Encrypt certificate by HTTP-01 and proxies S3 to
+# the Relayer on 127.0.0.1:9000. The DNS A record must point at this server, and
+# ports 80 and 443 must be open. With no domain, nothing is installed.
+#
 # Progress and errors: /var/log/cloud-init-output.log on the server.
 
 users:
@@ -30,5 +36,33 @@ write_files:
     content: |
       DPkg::Lock::Timeout "600";
 
+  # The domain for Caddy. Leave the placeholder to skip Caddy.
+  - path: /etc/xns-relayer/domain
+    permissions: "0644"
+    content: |
+      __RELAYER_DOMAIN__
+
+  - path: /usr/local/sbin/xns-relayer-https
+    permissions: "0755"
+    content: |
+      #!/bin/sh
+      # Idempotent: starts (or recreates) a Caddy container that serves HTTPS for S3.
+      set -eu
+      domain=$(tr -d ' \n' < /etc/xns-relayer/domain)
+      case "$domain" in
+        "" | __*) echo "No domain set: Caddy not installed."; exit 0 ;;
+      esac
+      echo "$domain" | grep -Eq '^([a-z0-9]([a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,}$' \
+        || { echo "Invalid domain: $domain"; exit 1; }
+      mkdir -p /etc/caddy
+      # Caddy sends the client's Host header on unchanged; SigV4 signs it.
+      printf '%s {\n\treverse_proxy 127.0.0.1:9000 {\n\t\theader_up Host {host}\n\t}\n}\n' \
+        "$domain" > /etc/caddy/Caddyfile
+      docker rm -f xns-caddy >/dev/null 2>&1 || true
+      docker run -d --name xns-caddy --restart unless-stopped --network host \
+        -v /etc/caddy/Caddyfile:/etc/caddy/Caddyfile:ro \
+        -v xns_caddy_data:/data -v xns_caddy_config:/config caddy:2
+
 runcmd:
   - [runuser, -l, relayer, -c, "curl -fsSL https://releases.xns.tech/relayer/install.sh | sh"]
+  - /usr/local/sbin/xns-relayer-https

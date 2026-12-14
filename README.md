@@ -184,9 +184,38 @@ server deletes the data. Instance type names change; check the provider's list.
 |------|---------|-----|
 | 22 | `admin_cidr` | SSH |
 | 8888 | `admin_cidr` | Dashboard and claim. Before the claim, anyone who can reach it sees the claim dialog, so never open it to the world. |
-| 9443 | `s3_cidrs` (default: anyone) | S3 over HTTPS, once a certificate is installed |
+| 80 | anyone, only with `domain` | Let's Encrypt challenge for Caddy |
+| 443 | `s3_cidrs` (default: anyone), only with `domain` | S3 over HTTPS through Caddy |
+| 9443 | `s3_cidrs` (default: anyone) | S3 over HTTPS from the Relayer itself, once a certificate is installed there |
 
-Port 9000 (plain HTTP S3) stays closed to the internet. Port 80 is not needed.
+Port 9000 (plain HTTP S3) stays closed to the internet.
+
+**HTTPS with a domain (the template's default).** S3 clients and connectors that
+refuse plain HTTP to a public host need HTTPS, so the template is built to end
+with an HTTPS S3 endpoint on port 443. Give the example a `domain`
+(`-var 'domain=s3.example.com'`, lower case):
+
+1. Create a DNS A record for that name pointing at the server's public IP
+   (`public_ip` in the output). It can be created after `terraform apply`;
+   Caddy keeps retrying until the name resolves.
+2. At boot, cloud-init starts a Caddy container. It gets a Let's Encrypt
+   certificate for the name by the HTTP-01 challenge (port 80), renews it, and
+   proxies `https://<domain>` to the Relayer's S3 port on the server itself.
+   Caddy passes the client's `Host` header through unchanged, which S3 request
+   signing needs.
+3. Point S3 clients at `https://<domain>`, with path-style addressing. Bucket
+   subdomains (`bucket.<domain>`) are not served: they would need a wildcard
+   certificate, which the HTTP-01 challenge cannot issue.
+
+Only S3 is proxied. The dashboard and the Relayer's admin interfaces are not
+reachable through Caddy; they stay on 8888 for `admin_cidr`. Like the rest of
+S3, requests are refused until the Relayer is claimed.
+
+With no `domain`, nothing changes: no Caddy, no ports 80 or 443, and no HTTPS
+endpoint until you install a certificate on 9443 (below). Connectors that need
+HTTPS cannot use that Relayer before then. If you paste `cloud/cloud-init.yaml`
+into another provider yourself, replace the one `__RELAYER_DOMAIN__` placeholder
+with the domain and open ports 80 and 443.
 
 **Wait for the install.** It takes a few minutes. Log in and follow it with
 `sudo tail -f /var/log/cloud-init-output.log`; `cloud-init status --wait` returns
@@ -196,8 +225,9 @@ when it is done.
 range (or run `ssh -L 8888:localhost:8888 <user>@<public_ip>` and open
 <http://localhost:8888>). Then follow [step 4](#4-claim-your-relayer) above.
 
-**HTTPS on 9443.** The Relayer serves 9443 only after a certificate is
-installed, so the template cannot turn it on by itself. After the claim:
+**Optional: the Relayer's own HTTPS on 9443.** It is independent of Caddy. The
+Relayer serves 9443 only after a certificate is installed, so the template cannot
+turn it on by itself. After the claim:
 
 1. Point a DNS name you control at the server's public IP. The domain must be
    managed by Cloudflare, with the record set to "DNS only".
