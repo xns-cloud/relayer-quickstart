@@ -37,7 +37,7 @@ variable "domain" {
   type        = string
   default     = ""
   validation {
-    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+([a-z]{2,}|xn--[a-z0-9-]+)$", var.domain))
     error_message = "domain must be a lower-case host name such as s3.example.com, or empty."
   }
 }
@@ -95,20 +95,14 @@ resource "aws_security_group" "relayer" {
     protocol    = "tcp"
     cidr_blocks = [var.admin_cidr]
   }
-  ingress {
-    description = "S3 over HTTPS"
-    from_port   = 9443
-    to_port     = 9443
-    protocol    = "tcp"
-    cidr_blocks = var.s3_cidrs
-  }
 
-  # With a domain: 80 for the Let's Encrypt challenge (its validators come from
-  # many addresses, so it cannot be narrowed), 443 for S3 over HTTPS.
+  # Without a domain: 9443, the Relayer's own HTTPS once a certificate is installed there.
+  # With a domain: 80 for the Let's Encrypt challenge (its validators come from many
+  # addresses, so it cannot be narrowed) and 443 for S3 through Caddy; not 9443.
   dynamic "ingress" {
-    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0"], "443" = var.s3_cidrs } : {}
+    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0"], "443" = var.s3_cidrs } : { "9443" = var.s3_cidrs }
     content {
-      description = "Caddy (port ${ingress.key})"
+      description = "HTTPS (port ${ingress.key})"
       from_port   = tonumber(ingress.key)
       to_port     = tonumber(ingress.key)
       protocol    = "tcp"
@@ -125,7 +119,7 @@ resource "aws_security_group" "relayer" {
 }
 
 resource "aws_instance" "relayer" {
-  ami                    = data.aws_ssm_parameter.ubuntu.value
+  ami                    = data.aws_ssm_parameter.ubuntu.insecure_value
   instance_type          = var.instance_type
   key_name               = aws_key_pair.relayer.key_name
   vpc_security_group_ids = [aws_security_group.relayer.id]
@@ -143,6 +137,12 @@ resource "aws_instance" "relayer" {
 
   tags = {
     Name = "xns-relayer"
+  }
+
+  # The image pointer moves with every new Ubuntu build and the domain is read once, at
+  # first boot. Neither may replace the instance (and its data) on a later apply.
+  lifecycle {
+    ignore_changes = [ami, user_data]
   }
 }
 

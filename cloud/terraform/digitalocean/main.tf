@@ -37,7 +37,7 @@ variable "domain" {
   type        = string
   default     = ""
   validation {
-    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+[a-z]{2,}$", var.domain))
+    condition     = var.domain == "" || can(regex("^([a-z0-9]([a-z0-9-]*[a-z0-9])?\\.)+([a-z]{2,}|xn--[a-z0-9-]+)$", var.domain))
     error_message = "domain must be a lower-case host name such as s3.example.com, or empty."
   }
 }
@@ -65,6 +65,11 @@ resource "digitalocean_droplet" "relayer" {
   region    = var.region
   ssh_keys  = [digitalocean_ssh_key.relayer.fingerprint]
   user_data = replace(file("${path.module}/../../cloud-init.yaml"), "__RELAYER_DOMAIN__", var.domain)
+
+  # The domain is read once, at first boot. Changing it later must not replace the Droplet.
+  lifecycle {
+    ignore_changes = [user_data]
+  }
 }
 
 resource "digitalocean_firewall" "relayer" {
@@ -81,16 +86,12 @@ resource "digitalocean_firewall" "relayer" {
     port_range       = "8888"
     source_addresses = [var.admin_cidr]
   }
-  inbound_rule {
-    protocol         = "tcp"
-    port_range       = "9443"
-    source_addresses = var.s3_cidrs
-  }
 
-  # With a domain: 80 for the Let's Encrypt challenge (its validators come from
-  # many addresses, so it cannot be narrowed), 443 for S3 over HTTPS.
+  # Without a domain: 9443, the Relayer's own HTTPS once a certificate is installed there.
+  # With a domain: 80 for the Let's Encrypt challenge (its validators come from many
+  # addresses, so it cannot be narrowed) and 443 for S3 through Caddy; not 9443.
   dynamic "inbound_rule" {
-    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0", "::/0"], "443" = var.s3_cidrs } : {}
+    for_each = var.domain != "" ? { "80" = ["0.0.0.0/0", "::/0"], "443" = var.s3_cidrs } : { "9443" = var.s3_cidrs }
     content {
       protocol         = "tcp"
       port_range       = inbound_rule.key
